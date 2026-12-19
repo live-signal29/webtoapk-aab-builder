@@ -20,6 +20,7 @@ async function processPendingBuilds() {
     .from('builds')
     .select('*')
     .eq('status', 'pending')
+    .eq('payment_status', 'paid')
     .limit(1);
 
   if (error) {
@@ -57,11 +58,12 @@ async function processPendingBuilds() {
     const configPath = path.join(buildDir, 'config.xml');
     let configXml = fs.readFileSync(configPath, 'utf8');
     configXml = configXml.replace(/<content src="index.html" \/>/, `<content src="${build.website_url}" />`);
+    configXml = configXml.replace('</widget>', '<access origin="*" />\n<allow-navigation href="*" />\n</widget>');
     fs.writeFileSync(configPath, configXml);
 
     // 4. APK Build compilation
     console.log("Compiling APK...");
-    execSync('npx cordova build android --allow-webview-on-allow-navigation', { stdio: 'inherit' });
+    execSync('npx cordova build android', { stdio: 'inherit' });
 
     // 5. Output file locate karna
     const apkPath = path.join(buildDir, 'platforms/android/app/build/outputs/apk/debug/app-debug.apk');
