@@ -117,6 +117,13 @@ export default function WebToAppConverter({ user, onOpenAuth }) {
       return;
     }
 
+    let finalUrl = websiteUrl.trim();
+    if (!/^https?:\/\//i.test(finalUrl)) finalUrl = 'https://' + finalUrl;
+    if (!/^https:\/\//i.test(finalUrl)) {
+      toast.error("Website URL must start with https://");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -139,7 +146,7 @@ export default function WebToAppConverter({ user, onOpenAuth }) {
           {
             user_id: user.id,
             app_name: appName,
-            website_url: websiteUrl,
+            website_url: finalUrl,
             package_name: isPackageAllowed ? packageName : 'com.webtoapp.app',
             version_code: isVersionAllowed ? versionCode : '1',
             version_name: isVersionAllowed ? versionName : '1.0.0',
@@ -148,8 +155,7 @@ export default function WebToAppConverter({ user, onOpenAuth }) {
             no_ads: selectedPlan === 'pro',
             priority_support: selectedPlan === 'pro',
             build_type: activePlan.buildType,
-            payment_status: isFree ? 'paid' : 'pending_payment',
-            status: 'pending'
+            plan_id: selectedPlan
           }
         ])
         .select()
@@ -158,22 +164,28 @@ export default function WebToAppConverter({ user, onOpenAuth }) {
       if (dbError) throw dbError;
 
       if (isFree) {
-        toast.success("Free build queued! Check dashboard in 2 mins.");
+        try {
+          const { data: sess } = await supabase.auth.getSession();
+          fetch('/api/trigger-build', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${sess?.session?.access_token}` }
+          }).catch(() => {});
+        } catch (e) { /* backup schedule bhi chalta hai */ }
+        toast.success("Build queued! Open 'My Builds' - it usually takes 3-5 minutes.");
         setAppName('');
         setWebsiteUrl('');
         setLoading(false);
         return;
       }
 
+      const { data: sessData } = await supabase.auth.getSession();
       const apiRes = await fetch('/api/create-invoice', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          price: activePlan.price,
-          orderId: buildData.id,
-          appName: appName,
-          planName: activePlan.name
-        })
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessData?.session?.access_token}`
+        },
+        body: JSON.stringify({ orderId: buildData.id })
       });
 
       const invoiceData = await apiRes.json();
