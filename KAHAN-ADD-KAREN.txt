@@ -1,0 +1,26 @@
+FILES KAHAN ADD KARNI HAIN (GitHub repo: webtoapk-aab-builder)
+=================================================================
+Is zip ke andar folders bilkul waise hi hain jaise repo mein chahiye.
+Har file GitHub mein isi path par daalni hai (purani ho to replace):
+
+1. worker.js                                  -> repo ke root mein (REPLACE)
+2. .github/workflows/build-apk.yml            -> REPLACE
+3. api/trigger-build.js                       -> NAYI file
+4. api/create-invoice.js                      -> REPLACE
+5. api/nowpayments-webhook.js                 -> REPLACE
+6. src/components/WebToAppConverter.jsx       -> REPLACE
+7. src/components/MyAppBuilds.jsx             -> REPLACE
+
+GitHub (mobile browser) mein tareeqa:
+ - Repo kholein -> file ke path par jayen -> pencil (Edit) -> purana sab delete
+   -> nayi file ka text paste -> Commit changes.
+ - Nayi file ke liye: Add file -> Create new file -> naam mein poora path likhein
+   (jaise api/trigger-build.js) -> paste -> Commit.
+
+Vercel Environment Variables (Settings -> Environment Variables):
+ - SUPABASE_SERVICE_ROLE_KEY   (Supabase service_role key)
+ - GITHUB_TOKEN                (Fine-grained token, is repo ke liye, Actions: Read and write)
+ - NOWPAYMENTS_API_KEY         (NAYI key - purani rotate kar dein)
+ - NOWPAYMENTS_IPN_SECRET      (NOWPayments dashboard se IPN secret)
+
+Commit ke baad Vercel khud redeploy karega.
