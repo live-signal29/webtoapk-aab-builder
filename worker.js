@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -155,7 +155,19 @@ for (const k of ['SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_URL', 'VITE_SUPABASE_URL
 }
 
 function run(cmd, args, cwd, extraEnv = {}) {
-  execFileSync(cmd, args, { cwd, env: { ...childEnv, ...extraEnv }, stdio: 'inherit' });
+  const r = spawnSync(cmd, args, {
+    cwd,
+    env: { ...childEnv, ...extraEnv },
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (r.stdout) process.stdout.write(r.stdout);
+  if (r.stderr) process.stderr.write(r.stderr);
+  if (r.error) throw new Error(`${cmd} could not start: ${r.error.message}`);
+  if (r.status !== 0) {
+    const tail = `${r.stderr || ''}\n${r.stdout || ''}`.trim().slice(-700);
+    throw new Error(`${cmd} ${args.slice(0, 3).join(' ')} failed (exit ${r.status}): ${tail}`);
+  }
 }
 const cordova = (args, cwd) => run('npx', ['--yes', 'cordova', ...args], cwd);
 
@@ -375,11 +387,12 @@ async function processBuild(build) {
       await dbUpdate(build.id, { status: 'failed', error_message: err.message });
     } else if ((build.attempts || 0) < MAX_ATTEMPTS) {
       console.log('Will retry once.');
-      await dbUpdate(build.id, { status: 'pending' });
+      await dbUpdate(build.id, { status: 'pending', debug_error: String(err.message).slice(0, 1500) });
     } else {
       await dbUpdate(build.id, {
         status: 'failed',
         error_message: 'Build failed while compiling your app. Please check your website URL and try again.',
+        debug_error: String(err.message).slice(0, 1500),
       });
     }
   }
